@@ -1,45 +1,34 @@
-%{
-folderPath = fullfile('data', 'pre_experiment');
+%% Generate spatially uniform rainfall inputs
+clearvars
 
-for x = 0:84
-    filename = ['rainfall', num2str(x), '.asc'];
-    fullFilePath = fullfile(folderPath, filename);
+outputDir = fullfile('data', 'validation', 'rainfall');
+firstIndex = 0;
+lastIndex = 14;
+nRows = 60;
+nCols = 410;
+cellSize = 0.05;
+rainfallIntensity = 0;
+noDataValue = -9999;
 
-    Nxc = 60;
-    Nyc = 600;
-    cellsize = 0.05;
-    rainfallData = 50 * ones(Nxc, Nyc);
-
-    fileID = fopen(fullFilePath, 'w');
-    fprintf(fileID, 'ncols        %d\n', Nyc);
-    fprintf(fileID, 'nrows         %d\n', Nxc);
-    fprintf(fileID, 'xllcorner     %d\n', 0);
-    fprintf(fileID, 'yllcorner     %d\n', 0);
-    fprintf(fileID, 'cellsize      %.2f\n', cellsize);
-    fprintf(fileID, 'NODATA_value  %d\n', -9999);
-    dlmwrite(fullFilePath, rainfallData, '-append', 'delimiter', '\t');
-    fclose(fileID);
+if ~isfolder(outputDir)
+    mkdir(outputDir);
 end
-%}
 
-folderPath = fullfile('data', 'validation', 'rainfall');
+rainfallData = rainfallIntensity * ones(nRows, nCols);
+for index = firstIndex:lastIndex
+    outputFile = fullfile(outputDir, sprintf('rainfall%d.asc', index));
+    fileID = fopen(outputFile, 'w');
+    if fileID == -1
+        error('Could not open output file: %s', outputFile);
+    end
 
-for x = 0:14 % need to modify the duration
-    filename = ['rainfall', num2str(x), '.asc'];
-    fullFilePath = fullfile(folderPath, filename);
-
-    Nxc = 60;
-    Nyc = 410;
-    cellsize = 0.05;
-    rainfallData = 0 * ones(Nxc, Nyc); % need to modify the rainfall
-
-    fileID = fopen(fullFilePath, 'w');
-    fprintf(fileID, 'ncols        %d\n', Nyc);
-    fprintf(fileID, 'nrows         %d\n', Nxc);
+    fprintf(fileID, 'ncols         %d\n', nCols);
+    fprintf(fileID, 'nrows         %d\n', nRows);
     fprintf(fileID, 'xllcorner     %d\n', 0);
     fprintf(fileID, 'yllcorner     %d\n', 0);
-    fprintf(fileID, 'cellsize      %.2f\n', cellsize);
-    fprintf(fileID, 'NODATA_value  %d\n', -9999);
-    dlmwrite(fullFilePath, rainfallData, '-append', 'delimiter', '\t');
+    fprintf(fileID, 'cellsize      %.2f\n', cellSize);
+    fprintf(fileID, 'NODATA_value  %d\n', noDataValue);
     fclose(fileID);
+
+    dlmwrite(outputFile, rainfallData, '-append', 'delimiter', '\t');
 end

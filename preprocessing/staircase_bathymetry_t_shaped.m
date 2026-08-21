@@ -1,27 +1,15 @@
-%% Tshaped
-clear all
-Nxc=20;%number of x cells
-Nyc=120;% number of y cells
-n=20; %number of staircases
-m=Nyc/n;% number of y cells in each staircase
-for i=1:Nxc
-    for j=1:Nyc
-        k=fix((j-0.1)/m); % judge which staircase
-    bathy1(i,j)=0.21+0.21*k;
-    end
-end
+%% Construct bathymetry for a T-shaped staircase
+clearvars
 
-%for j=1:Nyc
-       % k=fix((j-0.1)/m); % judge which staircase
-   % zc(j)=1.04-0.08*k;
-  %  end
-%%
-%for i=1:300
-%b(i)=a(300-i+1);
-%end
-%%
-%for i=1:40
-%    for j=1:256
-%    manning(i,j)=0.03;
-%    end
-%end
+nRows = 20;
+nCols = 120;
+nSteps = 20;
+cellsPerStep = nCols / nSteps;
+baseElevation = 0.21;
+stepHeight = 0.21;
+
+bathy1 = zeros(nRows, nCols);
+for column = 1:nCols
+    stepIndex = floor((column - 0.1) / cellsPerStep);
+    bathy1(:, column) = baseElevation + stepHeight * stepIndex;
+end

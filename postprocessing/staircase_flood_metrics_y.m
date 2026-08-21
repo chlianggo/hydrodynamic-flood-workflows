@@ -1,206 +1,108 @@
-clear all
-%% output
-cd(fullfile('data', 'staircase', 'output_y'))
+%% Extract and visualise hydraulic metrics for a Y-shaped staircase
+clearvars
 
-d80=load('d000000080.asc');
-u80=load('u000000080.asc');
-v80=load('v000000080.asc');
-absv=(u80.^2+v80.^2).^0.5;
+dataDir = fullfile('data', 'staircase', 'output_y');
+timestep = 80;
+sampleStride = 6;
+gravity = 9.806;
 
-%% info: Y-shaped
-nrows=300;
-ncols=150;
-length_step=6;
-%%
-x = 1:1:300;
-y = 1:1:150;
+depthGrid = load(fullfile(dataDir, sprintf('d%09d.asc', timestep)));
+velocityX = load(fullfile(dataDir, sprintf('u%09d.asc', timestep)));
+velocityY = load(fullfile(dataDir, sprintf('v%09d.asc', timestep)));
+velocityMagnitude = hypot(velocityX, velocityY);
+
 figure(1)
-quiver(x,y,v80,u80);
-set(gca,'YDir','reverse');        % y-axis reverse
-%% L part
+quiver(1:300, 1:150, velocityY, velocityX);
+set(gca, 'YDir', 'reverse');
 
-%2D pre
-for i=300:-1:95  % L horizontal part n=1~206
-    a(i*(-1)+301,2)=d80(25,i);  % h
-    a(i*(-1)+301,3)=absv(25,i); % velocity
-    %c(i*(-1)+301,2)=d80(25,i);  % h  //T horizontal part n=1~206
-    %c(i*(-1)+301,3)=absv(25,i); % velocity
+%% L-shaped branch
+lMetrics = zeros(300, 5);
+for sourceColumn = 300:-1:95
+    targetRow = 301 - sourceColumn;
+    lMetrics(targetRow, 2) = depthGrid(25, sourceColumn);
+    lMetrics(targetRow, 3) = velocityMagnitude(25, sourceColumn);
 end
 
-for j=36:129  % L vertical part n=206~300
-    a(j+(207-36),2)=d80(j,90);
-    a(j+(207-36),3)=absv(j,90);
+for sourceRow = 36:129
+    targetRow = sourceRow + 171;
+    lMetrics(targetRow, 2) = depthGrid(sourceRow, 90);
+    lMetrics(targetRow, 3) = velocityMagnitude(sourceRow, 90);
 end
 
-for i=1:300 % L all y/v2h
-    a(i,1)=-7.30+i*0.05; % y
-    a(i,4)=a(i,3)^2*a(i,2); % v2h
-    a(i,5)=a(i,3)/((9.806*a(i,2))^0.5); % Fr=u/(gh)^0.5
+lMetrics(:, 1) = -7.30 + (1:300)' * 0.05;
+lMetrics(:, 4) = lMetrics(:, 3).^2 .* lMetrics(:, 2);
+lMetrics(:, 5) = lMetrics(:, 3) ./ sqrt(gravity * lMetrics(:, 2));
+lAnalysisWindow = lMetrics(147:296, :);
+lSampledMetrics = lAnalysisWindow(sampleStride:sampleStride:end, :);
+
+%% T-shaped branch
+tMetrics = zeros(300, 5);
+for sourceColumn = 300:-1:1
+    targetRow = 301 - sourceColumn;
+    localDepth = depthGrid(25, sourceColumn);
+    localVelocity = velocityMagnitude(25, sourceColumn);
+
+    tMetrics(targetRow, 1) = -7.30 + targetRow * 0.05;
+    tMetrics(targetRow, 2) = localDepth;
+    tMetrics(targetRow, 3) = localVelocity;
+    tMetrics(targetRow, 4) = localVelocity^2 * localDepth;
+    tMetrics(targetRow, 5) = localVelocity / sqrt(gravity * localDepth);
 end
+tMetrics([220, 219], :) = [];
+tMetrics(:, 1) = -7.30 + (1:size(tMetrics, 1))' * 0.05;
+tAnalysisWindow = tMetrics(147:296, :);
+tSampledMetrics = tAnalysisWindow(sampleStride:sampleStride:end, :);
 
-for i=147:296 % y=0.05m~7.5m
-    a0(i-147+1,1)=a(i,1);
-    a0(i-147+1,2)=a(i,2);
-    a0(i-147+1,3)=a(i,3);
-    a0(i-147+1,4)=a(i,4);
-    a0(i-147+1,5)=a(i,5);
-end
+%% Interpolated depth surface
+xCoordinates = -7.25:0.05:7.70;
+yCoordinates = 0.05:0.05:7.50;
+retainedColumns = 147:296;
+horizontalStepCount = size(tAnalysisWindow, 1) / sampleStride;
+verticalStepCount = 9;
 
-nstep=length(a0)/length_step;
-for i=1:nstep
-    b(i,1)=a0(i*length_step,1); %y
-    b(i,2)=a0(i*length_step,2); %h
-    b(i,3)=a0(i*length_step,3); %v
-    b(i,4)=a0(i*length_step,4); %v2h
-    b(i,5)=a0(i*length_step,5); %Fr
-end
-% for i=80:-1:1  % T rest part n=206~286 (300~220)
-%     c(287-i,2)=d80(25,i);
-%     c(287-i,3)=absv(25,i);
-% end
+depth = fliplr(depthGrid);
+depth = depth(:, retainedColumns);
+xCoordinates = xCoordinates(retainedColumns);
+depthInterpolated = interpolateStaircaseSurface( ...
+    depth, xCoordinates, yCoordinates, horizontalStepCount, verticalStepCount, sampleStride);
 
-% for i=1:286 % T all y/v2h
-%     c(i,1)=-7.30+i*0.05; % y
-%     c(i,4)=a(i,3)^2*a(i,2); % v2h
-% end
-
-
-
-%% T part
-
-%2D pre
-for i=[300:-1:1]  % T horizontal part n=1~80, 83~300
-
-       c(301-i,1)=-7.30+(i*(-1)+301)*0.05; % y
-       c(301-i,2)=d80(25,i);  % h
-       c(301-i,3)=absv(25,i); % velocity
-       c(301-i,4)=absv(25,i)^2*d80(25,i); % v2h
-       c(301-i,5)=absv(25,i)/((9.806*d80(25,i))^0.5); % Fr
-end
-c(220,:)=[];c(219,:)=[]; %delete nrow=81,82
-
-for i=1:298
-    c(i,1)=-7.30+i*0.05; %update c(1,:) a(83,1)=c(81,1)
-end
-
-for i=147:296 % y=0.05m~7.5m
-    c0(i-147+1,1)=c(i,1);
-    c0(i-147+1,2)=c(i,2);
-    c0(i-147+1,3)=c(i,3);
-    c0(i-147+1,4)=c(i,4);
-    c0(i-147+1,5)=c(i,5);
-end
-
-nstep=length(c0)/length_step;
-for i=1:nstep
-    d(i,1)=c0(i*length_step,1); %y
-    d(i,2)=c0(i*length_step,2); %h
-    d(i,3)=c0(i*length_step,3); %v
-    d(i,4)=c0(i*length_step,4); %v2h
-    d(i,5)=c0(i*length_step,5); %Fr
-end
-
-
-%% 3D fig depth
-%bathy_j=load('bathy_staircase_j.asc');
-%baty0=flipdim(bathy_j,2);
-x = -7.25:0.05:7.70;
-y = 0.05:0.05:150*0.05;
-depth0=flipdim(d80,2); %d80 flipped
-depth=depth0;
-depth(:,[297:300,1:146]) = []; % y=0.05m~7.5m total depth
-x(:,[297:300,1:146]) = []; % y=0.05m~7.5m total depth
-nstep=length(c0)/length_step; %nstep=num of horizeontal steps of Y-shaped
-depth_select=depth;
-
-for i=nstep:-1:1
-    depth_select([16:35],[i*6-5:i*6-1]) = nan;
-end
-
-
-nstep2=9; %nstep2=num of vertical steps of L-shaped
-for j=nstep2:-1:1
-    depth_select([35+j*6-5:35+j*6-1],[55:74]) = nan;
-end
-depth_inter1=depth_select;
-
-
-%interpolation
-for i=16:35
-    depth_inter1(i,:)=fillmissing(depth_select(i,:),'linear','SamplePoints',x);
-end
-depth_inter2=depth_inter1;
-depth_inter1(36,:)=depth(36,:);
-
-for j=55:74
-    depth_inter2(:,j)=fillmissing(depth_inter1(:,j),'linear','SamplePoints',y);
-end
-
-
-%eta0=depth0+bathy0;
 figure(2)
-surf(x,y,depth_inter2)
+surf(xCoordinates, yCoordinates, depthInterpolated)
 
+%% Interpolated velocity surface
+velocity = fliplr(velocityMagnitude);
+velocity = velocity(:, retainedColumns);
+velocityInterpolated = interpolateStaircaseSurface( ...
+    velocity, xCoordinates, yCoordinates, horizontalStepCount, verticalStepCount, sampleStride);
 
-% L horizontal part
-
-
-%% 3D velocity
-x = -7.25:0.05:7.70;
-y = 0.05:0.05:150*0.05;
-velocity0=flipdim(absv,2); %d80 flipped
-velocity=velocity0;
-velocity(:,[297:300,1:146]) = []; % y=0.05m~7.5m total depth
-x(:,[297:300,1:146]) = []; % y=0.05m~7.5m total depth
-nstep=length(c0)/length_step; %nstep=num of horizeontal steps of Y-shaped
-velocity_select=velocity;
-
-
-for i=nstep:-1:1
-    velocity_select([16:35],[i*6-5:i*6-1]) = nan;
-end
-
-nstep2=9; %nstep2=num of vertical steps of L-shaped
-for j=nstep2:-1:1
-    velocity_select([35+j*6-5:35+j*6-1],[55:74]) = nan;
-end
-velocity_inter1=velocity_select;
-
-
-%interpolation
-for i=16:35
-    velocity_inter1(i,:)=fillmissing(velocity_select(i,:),'linear','SamplePoints',x);
-end
-velocity_inter2=velocity_inter1;
-velocity_inter1(36,:)=velocity(36,:);
-
-for j=55:74
-    velocity_inter2(:,j)=fillmissing(velocity_inter1(:,j),'linear','SamplePoints',y);
-end
-
-
-%eta0=depth0+bathy0;
 figure(3)
-surf(x,y,velocity_inter2)
+surf(xCoordinates, yCoordinates, velocityInterpolated)
+
+% Preserve the variable names used by the accompanying analysis scripts.
+a = lMetrics;
+a0 = lAnalysisWindow;
+b = lSampledMetrics;
+c = tMetrics;
+c0 = tAnalysisWindow;
+d = tSampledMetrics;
 
 
+function interpolated = interpolateStaircaseSurface(values, x, y, horizontalSteps, verticalSteps, stride)
+    selected = values;
+    for step = horizontalSteps:-1:1
+        selected(16:35, step * stride - 5:step * stride - 1) = nan;
+    end
+    for step = verticalSteps:-1:1
+        selected(35 + step * stride - 5:35 + step * stride - 1, 55:74) = nan;
+    end
 
-
-
-% u0=flipdim(u80,2); %u80 flipped
-% u=u0;
-% u(:,1:146) = [];
-%
-% v0=flipdim(v80,2); %v80 flipped
-% v=v0;
-% v(:,1:146) = [];
-%
-% x = 1:1:300;
-% y = 1:1:150;
-% figure(1)
-% quiver(x,y,v80,u80);
-% set(gca,'YDir','reverse');        % y-axis reverse
-% % figure(2)
-% % X1 = linspace(min(x),max(x),600);
-% % Y1 = linspace(min(y),max(y),300);
-% % [X,Y,F] = griddata(x,y,absv,X1',Y1,'v4');
+    interpolated = selected;
+    for row = 16:35
+        interpolated(row, :) = fillmissing(selected(row, :), 'linear', 'SamplePoints', x);
+    end
+    interpolated(36, :) = values(36, :);
+    for column = 55:74
+        interpolated(:, column) = fillmissing( ...
+            interpolated(:, column), 'linear', 'SamplePoints', y);
+    end
+end

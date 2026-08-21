@@ -1,58 +1,62 @@
-clear all;
-hu=[0.316100000000000	3.13950000000000
-0.275400000000000	3.60470000000000
-0.250600000000000	3.96260000000000
-0.233100000000000	4.26000000000000
-0.219900000000000	4.51670000000000
-0.209400000000000	4.74300000000000
-0.200800000000000	4.94600000000000
-0.193600000000000	5.13050000000000
-0.187400000000000	5.29990000000000
-0.182000000000000	5.45670000000000
-0.177300000000000	5.60280000000000
-0.173000000000000	5.73940000000000
-0.169300000000000	5.86790000000000
-0.165800000000000	5.98910000000000
-0.162700000000000	6.10370000000000
-0.159900000000000	6.21250000000000
-0.157200000000000	6.31590000000000
-0.154800000000000	6.41440000000000
-0.152600000000000	6.50840000000000
-0.150500000000000	6.59820000000000
-0.151100000000000	6.57330000000000
-0.151700000000000	6.54850000000000
-0.152200000000000	6.52400000000000
-0.152800000000000	6.49970000000000
-0.153400000000000	6.47550000000000];
-hp=1.7; %height of human body m
-mp=65; %weight of a body kg
-pf=1000; %water density kg/m3
-%% sliding instability
-a=10.253;%empirical coeffi
-b= 0.139;%empirical coeffi 1/7~1/6
-a1=0.737;%m0.5s−1
-b1=0.263;%-
-a2=1.015e-3; %coeffi describing a human body 1.015 × 10−3 m3kg−1
-b2=-4.927e-3; %coeffi describing a human body −4.927 × 10−3 m3 coeffi describing a human body
-for i=1:length(hu(:,1))
-    Uc1(i)=a*(hu(i,1)/hp)^b*(mp/pf/hu(i,1)/hp-(a1*hu(i,1)/hp+b1)*(a2*mp+b2)/hp/hp)^0.5;
-    hd1(i)=hu(i,2)/Uc1(i);
-    %hd1(i)=min(hu(i,2)/Uc1(i),1);
-end
-Uc1=Uc1';
-hd1=hd1';
-%% topping instability
-a=7.864;%empirical coeffi
-b= 0.462;%empirical coeffi 1/7~1/6
-a1=0.737;%m0.5s−1
-b1=0.263;%-
-a2=1.015e-3; %coeffi describing a human body 1.015 × 10−3 m3kg−1
-b2=-4.927e-3; %coeffi describing a human body −4.927 × 10−3 m3 coeffi describing a human body
-for i=1:length(hu(:,1))
-    Uc2(i)=a*(hu(i,1)/hp)^b*(mp/pf/hu(i,1)/hu(i,1)-(a1/hp/hp+b1/hu(i,1)/hp)*(a2*mp+b2))^0.5;
-    hd2(i)=hu(i,2)/Uc2(i);
-    %hd2(i)=min(hu(i,2)/Uc2(i),1);
-end
-Uc2=Uc2';
-hd2=hd2';
-hd=[hd1 hd2];
+%% Assess pedestrian instability under staircase flood conditions
+clearvars
+
+% Columns: water depth (m) and flow velocity (m/s).
+hu = [
+    0.3161, 3.1395;
+    0.2754, 3.6047;
+    0.2506, 3.9626;
+    0.2331, 4.2600;
+    0.2199, 4.5167;
+    0.2094, 4.7430;
+    0.2008, 4.9460;
+    0.1936, 5.1305;
+    0.1874, 5.2999;
+    0.1820, 5.4567;
+    0.1773, 5.6028;
+    0.1730, 5.7394;
+    0.1693, 5.8679;
+    0.1658, 5.9891;
+    0.1627, 6.1037;
+    0.1599, 6.2125;
+    0.1572, 6.3159;
+    0.1548, 6.4144;
+    0.1526, 6.5084;
+    0.1505, 6.5982;
+    0.1511, 6.5733;
+    0.1517, 6.5485;
+    0.1522, 6.5240;
+    0.1528, 6.4997;
+    0.1534, 6.4755
+];
+
+bodyHeight = 1.7;
+bodyMass = 65;
+waterDensity = 1000;
+shapeA = 0.737;
+shapeB = 0.263;
+volumeA = 1.015e-3;
+volumeB = -4.927e-3;
+
+waterDepth = hu(:, 1);
+flowVelocity = hu(:, 2);
+
+%% Sliding instability
+slidingA = 10.253;
+slidingB = 0.139;
+Uc1 = slidingA .* (waterDepth ./ bodyHeight).^slidingB .* sqrt( ...
+    bodyMass ./ waterDensity ./ waterDepth ./ bodyHeight ...
+    - (shapeA .* waterDepth ./ bodyHeight + shapeB) ...
+    .* (volumeA .* bodyMass + volumeB) ./ bodyHeight.^2);
+hd1 = flowVelocity ./ Uc1;
+
+%% Toppling instability
+topplingA = 7.864;
+topplingB = 0.462;
+Uc2 = topplingA .* (waterDepth ./ bodyHeight).^topplingB .* sqrt( ...
+    bodyMass ./ waterDensity ./ waterDepth.^2 ...
+    - (shapeA ./ bodyHeight.^2 + shapeB ./ waterDepth ./ bodyHeight) ...
+    .* (volumeA .* bodyMass + volumeB));
+hd2 = flowVelocity ./ Uc2;
+
+hd = [hd1, hd2];

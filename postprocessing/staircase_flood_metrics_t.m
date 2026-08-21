@@ -1,54 +1,32 @@
-clear all
-%% output
-cd(fullfile('data', 'staircase', 'output_t'))
+%% Extract hydraulic metrics along a T-shaped staircase
+clearvars
 
-d80=load('d000000080.asc');
-v80=load('v000000080.asc');
+dataDir = fullfile('data', 'staircase', 'output_t');
+timestep = 80;
+sampleStride = 6;
+gravity = 9.806;
 
-%% info: T-shaped
-nrows=300;
-ncols=50;
-length_step=6;
-%%
+depth = load(fullfile(dataDir, sprintf('d%09d.asc', timestep)));
+velocity = load(fullfile(dataDir, sprintf('v%09d.asc', timestep)));
 
+metrics = zeros(300, 6);
+for sourceColumn = 300:-1:1
+    targetRow = 301 - sourceColumn;
+    localDepth = depth(25, sourceColumn);
+    localVelocity = -velocity(25, sourceColumn);
 
-for i=300:-1:1  %T all part n=1~300
-    a(i*(-1)+301,1)=-7.30+(i*(-1)+301)*0.05; % y
-    a(i*(-1)+301,2)=d80(25,i);  % h
-    a(i*(-1)+301,3)=v80(25,i)*(-1); % velocity
-    a(i*(-1)+301,4)=v80(25,i)^2*d80(25,i); % v2h
-    a(i*(-1)+301,5)=v80(25,i)*(-1)/(9.806*d80(25,i))^0.5; % Fr
-    a(i*(-1)+301,6)=v80(25,i)*(-1)*d80(25,i); % inflow
+    metrics(targetRow, 1) = -7.30 + targetRow * 0.05;
+    metrics(targetRow, 2) = localDepth;
+    metrics(targetRow, 3) = localVelocity;
+    metrics(targetRow, 4) = localVelocity^2 * localDepth;
+    metrics(targetRow, 5) = localVelocity / sqrt(gravity * localDepth);
+    metrics(targetRow, 6) = localVelocity * localDepth;
 end
 
+analysisWindow = metrics(147:296, :);
+sampledMetrics = analysisWindow(sampleStride:sampleStride:end, 1:4);
 
-%a(146,:)=[]; %delete nrow=146 y=0m
-
-n0=147; % n0=93/147
-for i=n0:296 % y=0.05m~7.5m//-2.4~7.5m
-    a0(i-n0+1,1)=a(i,1);
-    a0(i-n0+1,2)=a(i,2);
-    a0(i-n0+1,3)=a(i,3);
-    a0(i-n0+1,4)=a(i,4);
-    a0(i-n0+1,5)=a(i,5);
-    a0(i-n0+1,6)=a(i,6);
-end
-
-nstep=length(a0)/length_step;
-for i=1:nstep
-    b(i,1)=a0(i*length_step,1); %y
-    b(i,2)=a0(i*length_step,2); %h
-    b(i,3)=a0(i*length_step,3); %v
-    b(i,4)=a0(i*length_step,4); %v2h
-    %b(i,5)=a0(i*length_step,5); %Fr
-    %b(i,6)=a0(i*length_step,6); %inflow
-end
-
-
-
-
-
-%figure(2)
-%X1 = linspace(min(x),max(x),600);           %将坐标均分成100份
-%Y1 = linspace(min(y),max(y),300);
-%[X,Y,F] = griddata(x,y,absv,X1',Y1,'v4');
+% Preserve the variable names used by the accompanying analysis scripts.
+a = metrics;
+a0 = analysisWindow;
+b = sampledMetrics;
